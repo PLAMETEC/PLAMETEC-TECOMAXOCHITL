@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PlaMeTec - Plantas que Sanan, Abuelas que Guían</title>
+    
+
+<script src="https://cdn.tailwindcss.com"></script>
+    
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100;400;700;900&family=Cormorant+Garamond:wght@400;700&display=swap" rel="stylesheet">
+    
+    
+
+<style>
+        /* Define los colores de tu marca */
+        :root {
+            --color-tierra-claro: #f7f3e8; /* Fondo principal */
+            --color-verde-oliva: #6B8E23; /* Verde oliva oscuro/PlaMeTec */
+            --color-tierra-oscuro: #A0522D; /* Café tierra para bordes */
+        }
+        body {
+            font-family: 'Inter', sans-serif; /* Fuente principal para el cuerpo */
+            background-color: var(--color-tierra-claro);
+            color: #3b3a30;
+        }
+        .header-bg {
+            background-color: var(--color-verde-oliva);
+            color: var(--color-tierra-claro);
+        }
+        .text-plametec {
+            color: var(--color-verde-oliva);
+        }
+        .border-plametec {
+            border-color: var(--color-tierra-oscuro);
+        }
+        .bg-plametec {
+            background-color: var(--color-verde-oliva);
+        }
+        
+        /* Estilo para el título principal "PLAMETEC" */
+        .title-plametec {
+            font-family: 'Cormorant Garamond', serif; /* Nueva tipografía elegante y ancestral */
+            font-weight: 700; /* Negrita */
+        }
+
+        .card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Galería de productos */
+        .gallery-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+        }
+        .product-image {
+            width: 100%;
+            height: 300px;
+            object-fit: cover;
+            border-radius: 0.75rem 0.75rem 0 0;
+        }
+        .pomada-image-container {
+            width: 100%;
+            height: 200px;
+            overflow: hidden;
+        }
+        .pomada-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        /* Estilo para la caja de la IA */
+        .llm-card {
+            background-color: #fff8e1; 
+            border: 2px solid var(--color-tierra-oscuro);
+        }
+        
+        /* Loader */
+        .loader {
+            border-top-color: var(--color-tierra-oscuro);
+            -webkit-animation: spinner 1s linear infinite;
+            animation: spinner 1s linear infinite;
+        }
+        @-webkit-keyframes spinner {
+            0% { -webkit-transform: rotate(0deg); }
+            100% { -webkit-transform: rotate(360deg); }
+        }
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Estilos del Carrusel */
+        .carousel-item {
+            display: none;
+            transition: opacity 0.5s ease-in-out;
+            opacity: 0;
+        }
+        .carousel-item.active {
+            display: block;
+            opacity: 1;
+        }
+        .carousel-dot {
+            transition: background-color 0.3s;
+        }
+        .carousel-dot.active {
+            background-color: var(--color-verde-oliva);
+        }
+    </style>
+</head>
+<body class="antialiased">
+    
+
+<script>
+        // =================================================================
+        // ATENCIÓN: CLAVE DE API VACÍA POR SEGURIDAD.
+        // Si lo ejecuta en un servidor web (http:// o https://) FUERA de este entorno,
+        // DEBE pegar aquí una CLAVE DE API de Gemini válida para que la "Consulta Ancestral" funcione.
+        //
+        // Si lo ejecuta localmente (file:///), fallará por seguridad (CORS) y por esta clave vacía.
+        // =================================================================
+        const apiKey = "AIzaSyD6g55q77dkYTCbdsoEuBJeb29c_rw0yPU"; 
+        const LLM_MODEL = 'gemini-2.5-flash-preview-09-2025';
+
+        // =================================================================
+        // 1. ZONA CLAVE PARA LAS URLs DE LAS IMÁGENES DE SU HISTORIA (CARRUSEL)
+        // INSTRUCCIÓN: Pegue aquí las URLs directas (que terminan en .jpg, .png, etc.) 
+        // de las fotos que quiere mostrar en el álbum de "Nuestra Esencia".
+        // MÁXIMO 10 IMÁGENES EN ESTE ARREGLO
+        // =================================================================
+        const storyImages = [
+            // 1. Reemplace estos placeholders con sus URLs de Imgur/servidor
+            "https://i.imgur.com/e0Y6Dv5.jpeg", 
+            "https://i.imgur.com/ytF1Yr6.jpeg", 
+            "https://i.imgur.com/W3BoBDc.jpeg",
+            // 4.
+            "https://i.imgur.com/csr4Ixt.jpeg",
+            // 5.
+            "https://i.imgur.com/SX6mCkF.jpeg",
+            // 6.
+            "https://i.imgur.com/ByKjLum.jpeg",
+            // 7.
+            "https://i.imgur.com/RKQJx0H.jpeg",
+            // 8.
+            "https://i.imgur.com/Cu5cgHn.jpeg",
+            // 9.
+            "https://i.imgur.com/faxPoY1.jpeg",
+            // 10.
+            "https://i.imgur.com/vDqW7UU.jpeg",
+        ].filter(url => url.startsWith('http') || url.startsWith('https') || url.startsWith('[PEGA_AQUÍ_URL_FOTO_HISTORIA_')); // Filtra si desea borrar las URLs de ejemplo
+        // =================================================================
+
+        let currentSlide = 0;
+
+        /**
+         * Inicializa el Carrusel de Historia.
+         */
+        function initializeCarousel() {
+            const container = document.getElementById('story-carousel');
+            if (!container || storyImages.length === 0) return;
+
+            // 1. Crear items de imagen
+            const innerContainer = container.querySelector('#carousel-inner');
+            storyImages.forEach((url, index) => {
+                const item = document.createElement('div');
+                // Nota: La clase 'active' está en el primer elemento por defecto.
+                item.className = `carousel-item absolute inset-0 w-full h-full ${index === 0 ? 'active' : ''}`;
+                const safeUrl = (url.startsWith('http') || url.startsWith('https')) ? url : `https://placehold.co/600x400/A0522D/ffffff?text=FOTO+HISTORIA+${index + 1}`;
+                
+                item.innerHTML = `<img src="${safeUrl}" alt="Historia Plametec ${index + 1}" 
+                                      class="w-full h-full object-cover rounded-xl"
+                                      onerror="this.onerror=null; this.src='https://placehold.co/600x400/A0522D/ffffff?text=FOTO+HISTORIA+${index + 1}';">`;
+                innerContainer.appendChild(item);
+            });
+
+            // 2. Crear indicadores (dots)
+            const dotsContainer = container.querySelector('#carousel-dots');
+            storyImages.forEach((_, index) => {
+                const dot = document.createElement('button');
+                dot.className = `carousel-dot w-3 h-3 mx-1 rounded-full bg-gray-400 focus:outline-none ${index === 0 ? 'active' : ''}`;
+                dot.setAttribute('data-slide', index);
+                dot.onclick = () => showSlide(index);
+                dotsContainer.appendChild(dot);
+            });
+
+            // 3. Crear botones de navegación (flechas)
+            const prevButton = container.querySelector('#carousel-prev');
+            const nextButton = container.querySelector('#carousel-next');
+
+            prevButton.onclick = () => changeSlide(-1);
+            nextButton.onclick = () => changeSlide(1);
+            
+            // Mostrar el primer slide
+            showSlide(0);
+        }
+
+        /**
+         * Muestra una diapositiva específica.
+         */
+        function showSlide(index) {
+            const items = document.querySelectorAll('#carousel-inner .carousel-item');
+            const dots = document.querySelectorAll('#carousel-dots .carousel-dot');
+
+            if (items.length === 0) return;
+
+            // Asegura que el índice esté dentro del rango
+            if (index >= items.length) {
+                currentSlide = 0;
+            } else if (index < 0) {
+                currentSlide = items.length - 1;
+            } else {
+                currentSlide = index;
+            }
+
+            // Ocultar todos, activar el actual
+            items.forEach(item => item.classList.remove('active'));
+            dots.forEach(dot => dot.classList.remove('active'));
+
+            items[currentSlide].classList.add('active');
+            dots[currentSlide].classList.add('active');
+        }
+
+        /**
+         * Cambia la diapositiva relativa a la actual.
+         */
+        function changeSlide(direction) {
+            showSlide(currentSlide + direction);
+        }
+
+        // Ejecutar inicialización al cargar la ventana
+        window.onload = function() {
+            initializeCarousel();
+        };
+
+
+        // =================================================================
+        // LÓGICA DE LA CONSULTA ANCESTRAL CON GEMINI API
+        // =================================================================
+
+        async function getLLMResponse(userQuery, systemPrompt, useGoogleSearch = false) {
+            // Verifica si la API Key está vacía
+            if (apiKey === "") {
+                console.error("ERROR: La clave de API está vacía. La función ancestral no funcionará localmente sin una clave válida.");
+                return "Error de Configuración: La Clave de API de Gemini está vacía. Para que funcione fuera de este Canvas, debe ingresar su clave de API.";
+            }
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${LLM_MODEL}:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                ...(useGoogleSearch && { tools: [{ "google_search": {} }] }),
+            };
+
+            let response;
+            let result;
+            const MAX_RETRIES = 3;
+            let delay = 1000;
+
+            for (let i = 0; i < MAX_RETRIES; i++) {
+                try {
+                    response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    if (response.status === 429 && i < MAX_RETRIES - 1) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2; 
+                        continue; 
+                    }
+
+                    if (!response.ok) {
+                        // Si la respuesta no es OK (ej. 400, 401, 403), intentar obtener el cuerpo para el error.
+                        const errorBody = await response.text();
+                        console.error(`ERROR HTTP ${response.status}:`, errorBody);
+                        
+                        // Mensaje de error más explícito para el usuario
+                        const status = response.status;
+                        let errorMsg = `Error HTTP ${status}: Falló la conexión con la Abuela Guía.`;
+                        if (status === 403 || status === 401) {
+                             errorMsg += " (Posiblemente la Clave de API es inválida o faltan permisos).";
+                        } else if (status === 429) {
+                            errorMsg += " (Demasiadas solicitudes. Inténtalo de nuevo en breve).";
+                        }
+                        return errorMsg;
+                    }
+
+                    result = await response.json();
+                    break; 
+                } catch (error) {
+                    console.error("Error durante la llamada a la API (posiblemente CORS o red):", error);
+                    if (i === MAX_RETRIES - 1) {
+                         // Mostrar un error genérico si fallan todos los reintentos
+                         return `Error de red: La Guía Ancestral no pudo ser consultada. Asegúrate de estar en un servidor (no 'file://').`;
+                    }
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2; 
+                }
+            }
+            
+            // Intenta extraer el texto, si falla, usa el mensaje de error
+            const text = result?.candidates?.[0]?.content?.parts?.[0]?.text || "No se pudo obtener una respuesta válida de la Guía Ancestral. Por favor, reformula tu consulta.";
+            return text;
+        }
+
+        async function handleAncestralQuery() {
+            const queryInput = document.getElementById('llm-input');
+            const outputDiv = document.getElementById('llm-output');
+            const submitButton = document.getElementById('llm-submit-button');
+            const userQuery = queryInput.value.trim();
+
+            if (!userQuery) {
+                outputDiv.innerHTML = '<p class="text-red-500 font-medium mt-4">Por favor, escribe tu consulta o la planta sobre la que deseas aprender.</p>';
+                return;
+            }
+            
+            // Si la API key está vacía, muestra el error antes de intentar el fetch
+             if (apiKey === "") {
+                outputDiv.innerHTML = `<p class="text-red-600 font-semibold mt-4">Error de Configuración: La Clave de API está vacía. Para que la Consulta Ancestral funcione fuera de este Canvas, debes pegarla en la sección de código JS.</p>`;
+                return;
+            }
+
+            submitButton.disabled = true;
+            submitButton.innerHTML = `<div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-6 w-6 inline-block mr-2"></div> Consultando...`;
+            outputDiv.innerHTML = '<p class="text-gray-600 italic mt-4">La Abuela Guía está consultando a la Tierra...</p>';
+
+            const recommendationKeywords = ["recomienda", "necesito", "dolor", "piel", "qué producto", "qué usar", "ayuda", "relajante", "revitalizante"];
+            const isRecommendation = recommendationKeywords.some(keyword => userQuery.toLowerCase().includes(keyword));
+            
+            let systemPrompt;
+            let useSearch = false;
+
+            if (isRecommendation) {
+                const availableProducts = `
+                    - Pomada bálsamica cicatrizante y regeneradora (Caléndula, árnica, miel, sábila ): Para golpes leves, torceduras y tensión muscular.
+                    - Pomada bálsamica analgésica (Eucalipto, resina de ocote, canela, alcanfor ): Para vías respiratorias y tos.
+                    - Pomada Analgésica Edición Deportista: Alivio rápido de molestias musculares y articulares severas (deportistas).
+                    - Jabones Naturales (Arroz y Romero): Regenerador y tonificante.
+                    - Jabones Naturales (Cempasúchil y Caléndula/Mercadela): Antiinflamatorio para pieles sensibles.
+                    - Jabones Naturales (Manzanilla, Cúrcuma, Miel y caléndula): Antioxidante y nutritivo para piel radiante.
+                    - Jabones Naturales (Miel con Avena): Suavizante y Exfoliante Suave.
+                    - Jabones Naturales (Eucalipto con Carbón Activado): Purificante para pieles grasas.
+                    - Jabones Naturales (Lavanda con Arroz): Calmante y renovador, ideal para el descanso.
+                    - Jabones Naturales (Menta con Eucalipto): Revitalizante y refrescante, excelente para empezar el día.
+                    - Artesanías de Ocoxal (Joyería, Llaveros, Portavasos): Para armonía y conexión con la naturaleza en el hogar y regalos mágicos.
+                `;
+                
+                systemPrompt = `Actúa como la "Abuela Guía" de Plametec, una mujer sabia de la zona Izta-Popo. Tu rol es ofrecer una recomendación de producto de Plametec (Pomada, Jabón o Artesanía) basada en la necesidad o dolencia del usuario.
+                    Utiliza un tono maternal, ancestral y respetuoso. Menciona la esencia de Plametec ("Plantas que sanan, abuelas que guían").
+                    Solo puedes recomendar un producto de la siguiente lista y explicar brevemente por qué es el más adecuado para el usuario, conectándolo con la sabiduría de la naturaleza.
+
+                    Productos disponibles en Plametec:
+                    ${availableProducts}
+                `;
+            } else {
+                systemPrompt = `Actúa como una experta en herbolaria ancestral de la cultura mexicana. Proporciona información detallada, pero concisa, sobre la planta medicinal que el usuario ha consultado.
+                    Tu respuesta debe incluir:
+                    1. Sus propiedades medicinales (científicas y tradicionales).
+                    2. Un breve resumen de su uso o significado ancestral, conectándolo con la energía de la tierra y el espíritu de Plametec.
+                    Responde directamente y de forma clara.`;
+                useSearch = true; 
+            }
+
+            const responseText = await getLLMResponse(userQuery, systemPrompt, useSearch);
+
+            outputDiv.innerHTML = `<div class="p-6 mt-4 rounded-xl bg-white shadow-md border-l-4 border-plametec">
+                                        <p class="font-serif italic text-gray-700 whitespace-pre-wrap">${responseText}</p>
+                                   </div>`;
+
+            submitButton.disabled = false;
+            submitButton.innerHTML = `Pregunta a la Abuela Guía ✨`;
+        }
+    </script>
+
+
+    
+
+<header class="header-bg py-20 shadow-2xl">
+        <div class="max-w-7xl mx-auto px-6 text-center">
+            
+
+<div class="inline-block p-5 bg-white rounded-full shadow-lg">
+                <img class="w-32 h-32 rounded-full" 
+                     src="https://i.imgur.com/tLYvLyg.jpeg" 
+                     alt="Logo de Plametec" 
+                     onerror="this.onerror=null; this.src='https://placehold.co/128x128/6B8E23/ffffff?text=LOGO';">
+            </div>
+            
+            
+
+<h1 class="text-7xl title-plametec mt-8 tracking-tight">PLAMETEC</h1>
+            <p class="text-2xl mt-4 font-light italic">
+                Plantas que sanan, abuelas que guían
+            </p>
+            <div class="mt-8">
+                <a href="#productos" class="inline-block px-8 py-3 bg-white text-plametec font-bold rounded-full shadow-lg hover:bg-gray-100 transition duration-300">
+                    Explora Nuestros Remedios
+                </a>
+            </div>
+        </div>
+    </header>
+
+    
+
+<section class="py-16 bg-white">
+        <div class="max-w-5xl mx-auto px-6">
+            <h2 class="text-4xl font-bold text-center mb-4 text-plametec">Nuestra Esencia y Raíces</h2>
+            <div class="border-b-4 border-plametec w-20 mx-auto mb-10"></div>
+            
+            <div class="grid md:grid-cols-2 gap-8 items-center">
+                
+                
+
+<div id="story-carousel" class="relative w-full aspect-video md:aspect-square bg-gray-100 rounded-xl shadow-2xl overflow-hidden">
+                    
+
+<div id="carousel-inner" class="relative w-full h-full">
+                        
+
+</div>
+
+                    
+
+<div id="carousel-dots" class="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex space-x-2">
+                        
+
+</div>
+
+                    
+
+<button id="carousel-prev" class="absolute top-1/2 left-4 transform -translate-y-1/2 bg-white/70 hover:bg-white p-2 rounded-full shadow-md focus:outline-none z-10">
+                        <svg class="w-6 h-6 text-plametec" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+
+                    
+
+<button id="carousel-next" class="absolute top-1/2 right-4 transform -translate-y-1/2 bg-white/70 hover:bg-white p-2 rounded-full shadow-md focus:outline-none z-10">
+                        <svg class="w-6 h-6 text-plametec" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    </button>
+                </div>
+                
+                
+
+<div class="p-8 rounded-xl shadow-xl text-lg leading-relaxed bg-gray-50">
+                    <p class="mb-4 font-semibold italic text-gray-700">
+                        "Creemos firmemente que el verdadero poder curativo reside en la armonía entre el espíritu ancestral, maternal, femenino y la riqueza de la naturaleza."
+                    </p>
+                    <p class="mb-4">
+                        Somos una empresa de mujeres de la zona **Izta-Popo** motivadas por **resignificar la sabiduría ancestral y el poder de la naturaleza**. En Plametec, rescatamos y compartimos el conocimiento integral de nuestros antepasados y comunidades antiguas.
+                    </p>
+                    <p>
+                        Nuestra misión es guiarte hacia el bienestar y la salud a través de las plantas medicinales (emanadas de la energía de la tierra) y el espíritu de nuestras abuelas. Cada uno de nuestros productos es el resultado de esa unión, infundido con el amor de nuestras manos, fe, y paz. Honramos este legado, ofreciéndote remedios y productos que nutren el cuerpo y el alma.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    
+
+<section id="productos" class="py-20 bg-amber-50">
+        <div class="max-w-7xl mx-auto px-6">
+            <h2 class="text-5xl font-extrabold text-center mb-16 text-gray-800">Nuestros Productos que Sanan</h2>
+            
+            
+
+<div class="mb-20">
+                <h3 class="text-3xl font-bold mb-6 text-plametec border-b-2 border-plametec pb-2">I. Pomadas Balsámicas Artesanales</h3>
+                <p class="text-lg mb-8">Elaboradas con extractos puros de plantas medicinales, nuestras pomadas ofrecen alivio concentrado para la desinflamación, el dolor y el cuidado diario de tu piel. Con el toque y la sabiduría de nuestras abuelas en cada envase.</p>
+                
+                <div class="gallery-container">
+                    
+
+<div class="pomada-card bg-white card rounded-xl overflow-hidden shadow-lg">
+                        <div class="pomada-image-container">
+                             
+
+<img class="pomada-image" 
+                                 src="https://i.imgur.com/tTuzvql.jpeg" 
+                                 alt="Imagen de Pomada Plametec Desinflamación" 
+                                 onerror="this.onerror=null; this.src='https://placehold.co/400x200/A0522D/ffffff?text=Pomada+General';">
+                        </div>
+                        <div class="p-4 flex-grow">
+                            <h4 class="text-xl font-bold mb-2 text-gray-700">Pomada bálsamica cicatrizante y regeneradora</h4>
+                            <p class="text-sm italic mb-4 text-plametec"> Cicatrizante y regeneradora</p>
+                            <p class="text-sm">FSu fórmula herbal favorece la cicatrización acelerada. Alivia la inflamación e irritación, hidrata profundamente y calma la piel sensible. Además se puede usar como mascarilla reparadora nocturna , regenerando la piel mientras duermes. Ideal para uso diario de toda la familia.</p>
+                            <ul class="list-disc list-inside mt-3 text-sm text-gray-600">
+                                <li>Ingredientes clave: Árnica, caléndula, miel y sábila.</li>
+			    <ul class="list-disc list-inside mt-3 text-sm text-gray-600">
+                                <li>Precios: 50g-$65, 8g de bolsillo - $15.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    
+
+<div class="pomada-card bg-white card rounded-xl overflow-hidden shadow-lg">
+                        <div class="pomada-image-container">
+                            
+
+<img class="pomada-image" 
+                                 src="https://i.imgur.com/MapOgnQ.jpeg" 
+                                 alt="Imagen de Bálsamo Respiratorio Plametec" 
+                                 onerror="this.onerror=null; this.src='https://placehold.co/400x200/3CB371/ffffff?text=Bálsamo+Respiratorio';">
+                        </div>
+                         <div class="p-4 flex-grow">
+                            <h4 class="text-xl font-bold mb-2 text-gray-700">Pomada bálsamica Respiratoria </h4>
+                            <p class="text-sm italic mb-4 text-plametec">Aliento de la naturaleza</p>
+                            <p class="text-sm">Ayuda a despejar las vías respiratorias y aliviar la tos. Una caricia caliente para el pecho y la espalda, además por sus ingredientes calientes ayuda a con los dolores músculares, lo que la hace perfecta para el cuidado de toda la familia.</p>
+                            <ul class="list-disc list-inside mt-3 text-sm text-gray-600">
+                                <li>Ingredientes clave: Eucalipto, vaporub, canela, resina de ocote y alcanfor.</li>
+			    <ul class="list-disc list-inside mt-3 text-sm text-gray-600">
+                                <li>Precios: 50g-$65; 8g de bolsillo - $15.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    
+
+<div class="pomada-card card bg-plametec text-white rounded-xl overflow-hidden shadow-xl border-4 border-yellow-300">
+                        <div class="pomada-image-container">
+                             
+
+<img class="pomada-image" 
+                                 src="https://i.imgur.com/y8kl9gl.jpeg" 
+                                 alt="Imagen de Pomada Deportista Plametec" 
+                                 onerror="this.onerror=null; this.src='https://placehold.co/400x200/8B4513/ffffff?text=Pomada+Deportista';">
+                        </div>
+                        <div class="p-4 flex-grow">
+                            <h4 class="text-2xl font-black mb-3 border-b-2 pb-2 border-white">Pomada Analgésica: Edición Deportista</h4>
+                            <p class="text-lg italic mb-4 font-light">¡Tu aliada después del esfuerzo!</p>
+                            <p class="mb-4 font-semibold text-sm">Diseñada específicamente para atletas y personas con alta actividad física. Proporciona un calor intenso y un alivio profundo y rápido a las molestias musculares y articulares.</p>
+                            <ul class="list-disc list-inside mt-3 text-sm font-medium">
+                                <li>Poder Antiinflamatorio y Analgésico Superior.</li>
+			    <ul class="list-disc list-inside mt-3 text-sm font-medium">
+                                <li>Precios: 75g-$85; 85g-$120, fórmula pro 75g-$140; 85g-180.</li>
+
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            
+
+<div class="mb-20">
+                <h3 class="text-3xl font-bold mb-6 text-plametec border-b-2 border-plametec pb-2">II. Jabones Naturales: Piel que Sana y Renace</h3>
+                <p class="text-lg mb-8">Nuestros jabones son un ritual diario. Creados con la riqueza de la naturaleza, tienen propiedades **regenerativas, antiinflamatorias** y nutritivas. Son el abrazo maternal que tu piel necesita. Precios chico-$35; grande-$50; con zacate de lufa-$65.</p>
+                
+                <div class="gallery-container">
+                    
+                    
+
+<div class="card rounded-xl shadow-lg overflow-hidden bg-white">
+                        <img class="product-image" 
+                             src="https://i.imgur.com/W9TxYj4.jpeg" 
+                             alt="Jabón de arroz con Romero Plametec" 
+                             onerror="this.onerror=null; this.src='https://placehold.co/400x300/6B8E23/ffffff?text=Arroz+y+Romero';">
+                        <div class="p-4 flex-grow">
+                            <h4 class="text-xl font-bold text-gray-700">Arroz y Romero</h4>
+                            <p class="text-sm mt-1 text-plametec">Regenerador y Activador</p>
+                            <p class="text-sm mt-2">Ayuda a regenerar células y tonificar la piel. Su aroma estimulante activa tu día.</p>
+			    <ul class="list-disc list-inside mt-3 text-sm text-gray-600">
+                                <li>Formato: chico, grande y con zacate de lufa </li>
+                        </div>
+                    </div>
+                    
+                    
+
+<div class="card rounded-xl shadow-lg overflow-hidden bg-white">
+                        <img class="product-image" 
+                             src="https://i.imgur.com/JkUEEAS.jpeg" 
+                             alt="Jabón de Cempasúchil con Caléndula Plametec" 
+                             onerror="this.onerror=null; this.src='https://placehold.co/400x300/FF8C00/ffffff?text=Cempasúchil+y+Mercadela';">
+                        <div class="p-4 flex-grow">
+                            <h4 class="text-xl font-bold text-gray-700">Cempasúchil y Caléndula/Mercadela</h4>
+                            <p class="text-sm mt-1 text-plametec">Antiinflamatorio y Calmante</p>
+                            <p class="text-sm mt-2">Poderosa mezcla para pieles sensibles o irritadas. Desinflama y suaviza con el toque de la flor ancestral (SOLO TEMPORADA DE DIA DE MUERTOS O PEDIDO ESPECIAL).</p>
+			    <ul class="list-disc list-inside mt-3 text-sm text-gray-600">
+                                <li>Formato: chico(cuadrado), grande (imagen papel picado), no existe versión con zacate de lufa </li>
+                        </div>
+                    </div>
+                    
+                    
+
+<div class="card rounded-xl shadow-lg overflow-hidden bg-white">
+                        <img class="product-image" 
+                             src="https://i.imgur.com/n34zwkh.jpeg" 
+                             alt="https://i.imgur.com/n34zwkh.jpeg" 
+                             onerror="this.onerror=null; this.src='https://placehold.co/400x300/F0E68C/3b3a30?text=Manzanilla+y+Miel';">
+                        <div class="p-4 flex-grow">
+                            <h4 class="text-xl font-bold text-gray-700">Manzanilla, Cúrcuma, Mercadela y Miel</h4>
+                            <p class="text-sm mt-1 text-plametec">Antioxidante y Nutritivo</p>
+                            <p class="text-sm mt-2">Una fórmula dorada que ilumina y nutre. Ideal para una piel radiante y protegida.</p>
+                            <ul class="list-disc list-inside mt-3 text-sm text-gray-600">
+                                <li>Formato: chico, grande y con zacate de lufa </li>
+                        </div>
+                    </div>
+                    
+                    
+
+<div class="card rounded-xl shadow-lg overflow-hidden bg-white">
+                        <img class="product-image" 
+                             src="https://i.imgur.com/tZFX9Rf.jpeg" 
+                             alt="Jabón de Miel con Avena Plametec" 
+                             onerror="this.onerror=null; this.src='https://placehold.co/400x300/D2B48C/3b3a30?text=Miel+con+Avena';">
+                        <div class="p-4 flex-grow">
+                            <h4 class="text-xl font-bold text-gray-700">Miel con Avena</h4>
+                            <p class="text-sm mt-1 text-plametec">Suavizante y Exfoliante Suave</p>
+                            <p class="text-sm mt-2">Limpia delicadamente mientras la miel hidrata y la avena exfolia, dejando una piel de terciopelo.</p>
+                            <ul class="list-disc list-inside mt-3 text-sm text-gray-600">
+                                <li>Formato: chico, grande y con zacate de lufa </li>
+                        </div>
+                    </div>
+                    
+                    
+
+<div class="card rounded-xl shadow-lg overflow-hidden bg-white">
+                        <img class="product-image" 
+                             src="https://i.imgur.com/xSPBPQf.jpeg" 
+                             alt="Jabón de Eucalipto con Carbón Activado Plametec" 
+                             onerror="this.onerror=null; this.src='https://placehold.co/400x300/36454F/ffffff?text=Eucalipto+con+Carbón';">
+                        <div class="p-4 flex-grow">
+                            <h4 class="text-xl font-bold text-gray-700">Eucalipto con Carbón Activado</h4>
+                            <p class="text-sm mt-1 text-plametec">Purificante y Desintoxicante</p>
+                            <p class="text-sm mt-2">El carbón absorbe impurezas, mientras el eucalipto refresca. Ideal para pieles grasas o expuestas a la contaminación.</p>
+                            <ul class="list-disc list-inside mt-3 text-sm text-gray-600">
+                                <li>Formato: Solo grande y con zacate de lufa </li>
+                        </div>
+                    </div>
+
+                    
+
+<div class="card rounded-xl shadow-lg overflow-hidden bg-white">
+                        <img class="product-image" 
+                             src="https://i.imgur.com/C1gtgYT.jpeg" 
+                             alt="Jabón de Lavanda con Arroz" 
+                             onerror="this.onerror=null; this.src='https://placehold.co/400x300/9370DB/ffffff?text=Lavanda+y+Arroz';">
+                        <div class="p-4 flex-grow">
+                            <h4 class="text-xl font-bold text-gray-700">Lavanda con Arroz</h4>
+                            <p class="text-sm mt-1 text-plametec">Calmante y Renovador</p>
+                            <p class="text-sm mt-2">La lavanda ayuda a relajar y preparar la piel para el descanso, mientras que el arroz nutre y renueva suavemente.</p>
+                            <ul class="list-disc list-inside mt-3 text-sm text-gray-600">
+                                <li>Formato: chico, grande y con zacate de lufa </li>
+                        </div>
+                    </div>
+
+                    
+
+<div class="card rounded-xl shadow-lg overflow-hidden bg-white">
+                        <img class="product-image" 
+                             src="https://i.imgur.com/fSCLjAL.jpeg" 
+                             alt="Jabón de Menta con Eucalipto Plametec" 
+                             onerror="this.onerror=null; this.src='https://placehold.co/400x300/3CB371/ffffff?text=Menta+y+Eucalipto';">
+                        <div class="p-4 flex-grow">
+                            <h4 class="text-xl font-bold text-gray-700">Menta con Eucalipto</h4>
+                            <p class="text-sm mt-1 text-plametec">Revitalizante y Refrescante</p>
+                            <p class="text-sm mt-2">Un shock de frescura para despertar el cuerpo. Ideal para pieles cansadas o para usar en las mañanas.</p>
+                            <ul class="list-disc list-inside mt-3 text-sm text-gray-600">
+                                <li>Formato: chico, grande y con zacate de lufa </li>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            
+
+<div class="mb-20">
+                <h3 class="text-3xl font-bold mb-6 text-plametec border-b-2 border-plametec pb-2">III. Artesanías de Ocoxal: Magia del Bosque</h3>
+                
+                <div class="grid md:grid-cols-2 gap-8 items-stretch">
+                    
+                    
+
+<div class="card p-8 rounded-xl shadow-lg bg-white flex flex-col justify-center">
+                        <h4 class="text-2xl font-black mb-3 text-plametec">Armonía para el Hogar y Souvenirs</h4>
+                        <p class="text-lg italic mb-4 text-gray-700">Regala un poco de la magia del bosque y la sabiduría de las manos ancestrales.</p>
+                        <p class="text-sm leading-relaxed">
+                            Nuestras artesanías son elaboradas con ocoxal (hoja de pino), llevando la esencia de la montaña directamente a tu vida. Transformamos este material noble en piezas llenas de energía y paz. Actualmente ofrecemos:
+                        </p>
+                        <ul class="list-disc list-inside mt-3 text-sm font-medium text-gray-600">
+                            <li>**Joyas:** Aretes y collares con la hoja del pino, pregunta sobre los modelos disponibles para precios.</li>
+                            <li>**Llaveros:** Un recuerdo portátil de la naturaleza. Precio- $40.</li>
+                            <li>**Portavasos:** Para armonizar tu mesa. Set de 6pzas- $240.</li>
+
+
+                        </ul>
+                    </div>
+
+<div class="grid grid-cols-3 gap-2">
+                        
+
+<div class="aspect-square rounded-lg overflow-hidden shadow-md">
+                            
+
+<img class="w-full h-full object-cover" 
+                                 src="https://i.imgur.com/gDuzPrN.jpeg" 
+                                 alt="Joyería de Ocoxal Plametec" 
+                                 onerror="this.onerror=null; this.src='https://placehold.co/400x400/A0522D/ffffff?text=JOYERÍA+OCOXAL';">
+                        </div>
+                        
+
+<div class="aspect-square rounded-lg overflow-hidden shadow-md">
+                            
+
+<img class="w-full h-full object-cover" 
+                                 src="https://i.imgur.com/eiSoaty.jpeg" 
+                                 alt="Llaveros de Ocoxal Plametec" 
+                                 onerror="this.onerror=null; this.src='https://placehold.co/400x400/8B4513/ffffff?text=LLAVEROS+OCOXAL';">
+                        </div>
+                        
+
+<div class="aspect-square rounded-lg overflow-hidden shadow-md">
+                             
+
+<img class="w-full h-full object-cover" 
+                                 src="https://i.imgur.com/8qeZ5sz.jpeg" 
+                                 alt="Portavasos de Ocoxal Plametec" 
+                                 onerror="this.onerror=null; this.src='https://placehold.co/400x400/A0522D/ffffff?text=PORTAVASOS+OCOXAL';">
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+            
+            
+
+<div class="llm-card p-8 rounded-xl shadow-2xl mt-16 max-w-4xl mx-auto">
+                <div class="flex items-center mb-4">
+                    
+
+<svg class="w-8 h-8 text-plametec mr-3" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8 0-1.07.21-2.09.58-3.05l5.59 5.59 1.41-1.41-5.59-5.59c.96-.37 1.98-.58 3.05-.58 4.41 0 8 3.59 8 8s-3.59 8-8 8zM15.5 10.5a.5.5 0 100-1 .5.5 0 000 1zM18 12a1 1 0 11-2 0 1 1 0 012 0zM8 15.5a.5.5 0 100-1 .5.5 0 000 1zM11 18a1 1 0 11-2 0 1 1 0 012 0z"/></svg>
+                    <h3 class="text-3xl font-black text-plametec">Consulta Ancestral ✨</h3>
+                </div>
+                <p class="text-lg mb-6 text-gray-700">
+                    Pregúntale a la Abuela Guía. Puedes pedir una **recomendación de producto** ("Necesito algo para mi dolor de espalda") o **información sobre una planta** ("¿Qué propiedades tiene la Caléndula?").
+                </p>
+                <div class="flex flex-col md:flex-row gap-4">
+                    <input type="text" id="llm-input" placeholder="Escribe tu consulta..." class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-plametec focus:border-plametec" onkeydown="if(event.key === 'Enter') handleAncestralQuery()">
+                    <button id="llm-submit-button" onclick="handleAncestralQuery()" class="px-6 py-3 bg-plametec text-white font-bold rounded-lg shadow-md hover:bg-green-800 transition duration-300 whitespace-nowrap">
+                        Pregunta a la Abuela Guía ✨
+                    </button>
+                </div>
+                
+
+<div id="llm-output">
+                    <p class="text-gray-500 italic mt-4">Aquí aparecerá el consejo de la Guía Ancestral...</p>
+                </div>
+            </div>
+            
+        </div>
+    </section>
+
+    
+
+<footer class="header-bg py-10">
+        <div class="max-w-7xl mx-auto px-6 text-center">
+            <h3 class="text-3xl font-bold mb-4">¡Reconecta con lo Natural y lo Sagrado!</h3>
+            <h3 class="text-3xl font-bold mb-4">¡Pregunta por nuestros kits para regalar a tu ser querido o paquetes personalizados!</h3>
+
+            <p class="text-xl font-light mb-6">En Plametec, cada artículo es una invitación al bienestar.</p>
+            
+            <div class="flex flex-col md:flex-row justify-center space-y-4 md:space-y-0 md:space-x-8">
+                <div class="bg-white text-plametec p-4 rounded-lg shadow-md">
+                    <p class="font-bold">Contacto para Pedidos:</p>
+                    
+                    <!-- ENLACE DE WHATSAPP ACTUALIZADO con el número +52 7441597520 -->
+                    <p class="text-sm">
+                        <a href="https://wa.me/527441597520" class="underline hover:no-underline" target="_blank">
+                            Envíanos un mensaje por WhatsApp.
+                        </a>
+                    </p>
+                </div>
+                <div class="bg-white text-plametec p-4 rounded-lg shadow-md">
+                    <p class="font-bold">Sigue el Legado:</p>
+                    
+
+<p class="text-sm mb-1">
+                        Instagram: 
+                        <a href="https://www.instagram.com/plametectecomikxochitl?igsh=cGFoZ2ZzYXRhZGEw" class="underline hover:no-underline font-medium" target="_blank">
+                            @plametectecomikxochitl
+                        </a>
+                    </p>
+
+                </div>
+            </div>
+
+            <p class="text-sm mt-8 opacity-75">&copy; 2025 Plametec. Sabiduría Ancestral de la zona Izta-Popo.</p>
+        </div>
+    </footer>
+
+</body>
+</html>
